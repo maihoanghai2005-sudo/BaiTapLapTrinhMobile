@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/network/api_client.dart';
 import '../../core/notifications/app_notification_service.dart';
+import '../../core/theme/app_theme.dart';
 import '../../core/theme/theme_controller.dart';
 import '../../core/utils/date_formatter.dart';
 import '../../data/models/student.dart';
@@ -20,7 +21,7 @@ import '../../features/profile/presentation/profile_page.dart';
 import '../../features/schedule/presentation/schedule_page.dart';
 
 /// Khung điều hướng chính sử dụng NavigationBar + IndexedStack
-/// để giữ nguyên trạng thái (vị trí cuộn, tuần đang xem...) của từng tab.
+/// kèm Top Header phong cách Soft Pastel (Avatar + Tên/Email + Cụm nút tròn QR & Thông báo).
 class MainShell extends StatefulWidget {
   const MainShell({
     super.key,
@@ -62,12 +63,6 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _selectedIndex = 0;
 
-  static const List<String> _appBarTitles = [
-    'E-Hutech',
-    'Thời khóa biểu',
-    'Cá nhân',
-  ];
-
   @override
   void initState() {
     super.initState();
@@ -82,7 +77,6 @@ class _MainShellState extends State<MainShell> {
   Future<void> _checkStartupAlerts() async {
     final now = widget.nowProvider?.call() ?? DateTime.now();
 
-    // 1. Tự động kiểm tra lịch thi sắp tới trong 3 ngày
     try {
       final exams = await widget.examRepository.fetchExams();
       for (final exam in exams) {
@@ -99,11 +93,8 @@ class _MainShellState extends State<MainShell> {
           );
         }
       }
-    } catch (_) {
-      // Không chặn giao diện nếu ngoại tuyến.
-    }
+    } catch (_) {}
 
-    // 2. Tự động kiểm tra điểm thi mới được công bố
     try {
       final semesters = await widget.gradeRepository.fetchGrades();
       for (final semester in semesters) {
@@ -119,9 +110,7 @@ class _MainShellState extends State<MainShell> {
           }
         }
       }
-    } catch (_) {
-      // Không chặn giao diện nếu ngoại tuyến.
-    }
+    } catch (_) {}
   }
 
   void _openExams() {
@@ -207,74 +196,233 @@ class _MainShellState extends State<MainShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_appBarTitles[_selectedIndex]),
-        actions: [
-          ListenableBuilder(
-            listenable: widget.notificationService,
-            builder: (context, _) {
-              final unread = widget.notificationService.unreadCount;
-              return IconButton(
-                key: const Key('notifications_bell_button'),
-                tooltip: 'Thông báo',
-                onPressed: _openNotifications,
-                icon: Badge(
-                  isLabelVisible: unread > 0,
-                  label: Text(unread > 99 ? '99+' : '$unread'),
-                  child: const Icon(Icons.notifications_outlined),
+    return Container(
+      decoration: AppTheme.pageBackground(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              _PastelTopHeader(
+                student: widget.student,
+                notificationService: widget.notificationService,
+                onTapProfile: () => setState(() => _selectedIndex = 2),
+                onTapQuickQr: _openQrAttendance,
+                onTapNotifications: _openNotifications,
+              ),
+              Expanded(
+                child: IndexedStack(
+                  index: _selectedIndex,
+                  children: [
+                    NewsPage(
+                      studentName: widget.student.fullName,
+                      newsRepository: widget.newsRepository,
+                      notificationService: widget.notificationService,
+                      onOpenExams: _openExams,
+                      onOpenQrAttendance: _openQrAttendance,
+                      onOpenGrades: _openGrades,
+                      onOpenNotifications: _openNotifications,
+                      urlLauncher: widget.urlLauncher,
+                      nowProvider: widget.nowProvider,
+                    ),
+                    SchedulePage(
+                      scheduleRepository: widget.scheduleRepository,
+                      nowProvider: widget.nowProvider,
+                    ),
+                    ProfilePage(
+                      student: widget.student,
+                      authRepository: widget.authRepository,
+                      apiClient: widget.apiClient,
+                      themeController: widget.themeController,
+                      onLogout: widget.onLogout,
+                    ),
+                  ],
                 ),
-              );
-            },
+              ),
+            ],
           ),
-        ],
+        ),
+        bottomNavigationBar: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: NavigationBar(
+              selectedIndex: _selectedIndex,
+              onDestinationSelected: (index) {
+                setState(() => _selectedIndex = index);
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Trang chủ',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.calendar_today_outlined),
+                  selectedIcon: Icon(Icons.calendar_month_rounded),
+                  label: 'Thời khóa biểu',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Cá nhân',
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      body: IndexedStack(
-        index: _selectedIndex,
+    );
+  }
+}
+
+class _PastelTopHeader extends StatelessWidget {
+  const _PastelTopHeader({
+    required this.student,
+    required this.notificationService,
+    required this.onTapProfile,
+    required this.onTapQuickQr,
+    required this.onTapNotifications,
+  });
+
+  final Student student;
+  final AppNotificationService notificationService;
+  final VoidCallback onTapProfile;
+  final VoidCallback onTapQuickQr;
+  final VoidCallback onTapNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final initials = student.fullName.trim().isEmpty
+        ? 'SV'
+        : student.fullName
+            .trim()
+            .split(RegExp(r'\s+'))
+            .last
+            .characters
+            .first
+            .toUpperCase();
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+      child: Row(
         children: [
-          NewsPage(
-            newsRepository: widget.newsRepository,
-            notificationService: widget.notificationService,
-            onOpenExams: _openExams,
-            onOpenQrAttendance: _openQrAttendance,
-            onOpenGrades: _openGrades,
-            onOpenNotifications: _openNotifications,
-            urlLauncher: widget.urlLauncher,
-            nowProvider: widget.nowProvider,
+          Expanded(
+            child: InkWell(
+              borderRadius: BorderRadius.circular(28),
+              onTap: onTapProfile,
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                        colors: [
+                          AppTheme.pastelBlueEnd,
+                          AppTheme.pastelPinkEnd,
+                        ],
+                      ),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      initials,
+                      style: const TextStyle(
+                        color: AppTheme.matteBlack,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 17,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          student.fullName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          student.email,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: isDark
+                                ? Colors.white60
+                                : const Color(0xFF6B7280),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
-          SchedulePage(
-            scheduleRepository: widget.scheduleRepository,
-            nowProvider: widget.nowProvider,
-          ),
-          ProfilePage(
-            student: widget.student,
-            authRepository: widget.authRepository,
-            apiClient: widget.apiClient,
-            themeController: widget.themeController,
-            onLogout: widget.onLogout,
-          ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) {
-          setState(() => _selectedIndex = index);
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Trang chủ',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Thời khóa biểu',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Cá nhân',
+          const SizedBox(width: 8),
+          // Cụm 2 nút tròn trắng liền kề giống layout mẫu
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? const Color(0xFF1F2333)
+                  : Colors.white.withValues(alpha: 0.88),
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: [
+                if (!isDark)
+                  BoxShadow(
+                    color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Quét mã QR điểm danh',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onTapQuickQr,
+                  icon: const Icon(Icons.qr_code_scanner_rounded, size: 20),
+                ),
+                ListenableBuilder(
+                  listenable: notificationService,
+                  builder: (context, _) {
+                    final unread = notificationService.unreadCount;
+                    return IconButton(
+                      key: const Key('notifications_bell_button'),
+                      tooltip: 'Thông báo',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onTapNotifications,
+                      icon: Badge(
+                        isLabelVisible: unread > 0,
+                        label: Text(unread > 99 ? '99+' : '$unread'),
+                        backgroundColor: const Color(0xFFEF4444),
+                        child: const Icon(
+                          Icons.notifications_none_rounded,
+                          size: 21,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
         ],
       ),

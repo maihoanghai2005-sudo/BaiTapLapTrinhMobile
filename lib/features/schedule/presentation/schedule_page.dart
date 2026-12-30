@@ -40,7 +40,6 @@ class _SchedulePageState extends State<SchedulePage> {
     super.initState();
     _selectedWeekStart = AppDateFormatter.startOfWeek(_now);
     _loadSchedule();
-    // Cập nhật trạng thái "Đang học" định kỳ mỗi 30 giây theo đồng hồ thực tế
     _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
       if (mounted) setState(() {});
     });
@@ -67,7 +66,7 @@ class _SchedulePageState extends State<SchedulePage> {
         _isLoading = false;
       });
     } on UnauthorizedException {
-      // ApiClient xử lý 401 tập trung.
+      // ApiClient / Firestore xử lý 401 tập trung.
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -112,8 +111,7 @@ class _SchedulePageState extends State<SchedulePage> {
 
   void _switchMode(ScheduleViewMode mode) {
     final todayWeekStart = AppDateFormatter.startOfWeek(_now);
-    final needReload =
-        mode == ScheduleViewMode.today &&
+    final needReload = mode == ScheduleViewMode.today &&
         !AppDateFormatter.isSameDate(_selectedWeekStart, todayWeekStart);
 
     setState(() {
@@ -139,17 +137,47 @@ class _SchedulePageState extends State<SchedulePage> {
   @override
   Widget build(BuildContext context) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _WeekNavigationBar(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(18, 6, 18, 8),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Thời khóa biểu',
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.4,
+                          ),
+                    ),
+                    Text(
+                      'Chọn tuần hoặc xem nhanh lịch học hôm nay.',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color:
+                                Theme.of(context).colorScheme.onSurfaceVariant,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              _ModeSegmentedPill(
+                mode: _viewMode,
+                onModeChanged: _switchMode,
+              ),
+            ],
+          ),
+        ),
+        _WeekNavigationPill(
           weekStart: _selectedWeekStart,
           onPreviousWeek: () => _changeWeek(-1),
           onNextWeek: () => _changeWeek(1),
           onPickDate: _pickDate,
         ),
-        _ModeFilterBar(
-          mode: _viewMode,
-          onModeChanged: _switchMode,
-        ),
+        const SizedBox(height: 8),
         Expanded(child: _buildBody()),
       ],
     );
@@ -192,6 +220,8 @@ class _SchedulePageState extends State<SchedulePage> {
             (index) => _selectedWeekStart.add(Duration(days: index)),
           );
 
+    var pastelIndex = 0;
+
     return RefreshIndicator(
       onRefresh: _loadSchedule,
       child: ListView.builder(
@@ -217,13 +247,12 @@ class _SchedulePageState extends State<SchedulePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 8, left: 2),
+                  padding: const EdgeInsets.only(bottom: 8, left: 4),
                   child: Row(
                     children: [
                       Text(
                         AppDateFormatter.formatDayHeader(day),
                         style: const TextStyle(
-                          color: AppTheme.dayHeaderAccent,
                           fontWeight: FontWeight.w700,
                           fontSize: 13.5,
                         ),
@@ -232,19 +261,19 @@ class _SchedulePageState extends State<SchedulePage> {
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
+                            horizontal: 9,
+                            vertical: 2.5,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.hutechBlue.withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
+                            color: AppTheme.matteBlack,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: const Text(
                             'Hôm nay',
                             style: TextStyle(
-                              fontSize: 11,
+                              fontSize: 10.5,
                               fontWeight: FontWeight.w600,
-                              color: AppTheme.hutechBlue,
+                              color: Colors.white,
                             ),
                           ),
                         ),
@@ -252,16 +281,18 @@ class _SchedulePageState extends State<SchedulePage> {
                     ],
                   ),
                 ),
-                ...dayItems.map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _CourseCard(
+                ...dayItems.map((item) {
+                  final cardIdx = pastelIndex++;
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _PastelCourseCard(
                       item: item,
+                      colorIndex: cardIdx,
                       isOngoing: item.isOngoingAt(now),
                       onTap: () => _openDetail(item),
                     ),
-                  ),
-                ),
+                  );
+                }),
               ],
             ),
           );
@@ -271,8 +302,8 @@ class _SchedulePageState extends State<SchedulePage> {
   }
 }
 
-class _WeekNavigationBar extends StatelessWidget {
-  const _WeekNavigationBar({
+class _WeekNavigationPill extends StatelessWidget {
+  const _WeekNavigationPill({
     required this.weekStart,
     required this.onPreviousWeek,
     required this.onNextWeek,
@@ -286,64 +317,82 @@ class _WeekNavigationBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-      color: colorScheme.primaryContainer.withValues(alpha: 0.35),
-      child: Row(
-        children: [
-          IconButton(
-            key: const Key('prev_week_button'),
-            tooltip: 'Tuần trước',
-            onPressed: onPreviousWeek,
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Expanded(
-            child: InkWell(
-              key: const Key('week_picker_button'),
-              borderRadius: BorderRadius.circular(8),
-              onTap: onPickDate,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    const Icon(
-                      Icons.calendar_month_outlined,
-                      size: 16,
-                      color: AppTheme.hutechBlue,
-                    ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        AppDateFormatter.formatWeekRangeLabel(weekStart),
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF1D2030)
+              : Colors.white.withValues(alpha: 0.88),
+          borderRadius: BorderRadius.circular(999),
+          boxShadow: [
+            if (!isDark)
+              BoxShadow(
+                color: const Color(0xFF6366F1).withValues(alpha: 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+          ],
+        ),
+        child: Row(
+          children: [
+            IconButton(
+              key: const Key('prev_week_button'),
+              tooltip: 'Tuần trước',
+              visualDensity: VisualDensity.compact,
+              onPressed: onPreviousWeek,
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Expanded(
+              child: InkWell(
+                key: const Key('week_picker_button'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: onPickDate,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.calendar_month_outlined,
+                        size: 16,
+                        color: AppTheme.hutechBlue,
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          AppDateFormatter.formatWeekRangeLabel(weekStart),
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 13.5,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          IconButton(
-            key: const Key('next_week_button'),
-            tooltip: 'Tuần sau',
-            onPressed: onNextWeek,
-            icon: const Icon(Icons.chevron_right),
-          ),
-        ],
+            IconButton(
+              key: const Key('next_week_button'),
+              tooltip: 'Tuần sau',
+              visualDensity: VisualDensity.compact,
+              onPressed: onNextWeek,
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _ModeFilterBar extends StatelessWidget {
-  const _ModeFilterBar({
+class _ModeSegmentedPill extends StatelessWidget {
+  const _ModeSegmentedPill({
     required this.mode,
     required this.onModeChanged,
   });
@@ -353,9 +402,17 @@ class _ModeFilterBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: isDark
+            ? const Color(0xFF1D2030)
+            : Colors.white.withValues(alpha: 0.9),
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           _ModeChip(
             key: const Key('mode_week_chip'),
@@ -363,7 +420,6 @@ class _ModeFilterBar extends StatelessWidget {
             selected: mode == ScheduleViewMode.week,
             onTap: () => onModeChanged(ScheduleViewMode.week),
           ),
-          const SizedBox(width: 10),
           _ModeChip(
             key: const Key('mode_today_chip'),
             label: 'Hôm nay',
@@ -393,22 +449,22 @@ class _ModeChip extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Material(
       color: selected
-          ? AppTheme.hutechBlue
-          : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-      borderRadius: BorderRadius.circular(20),
+          ? (isDark ? const Color(0xFF6366F1) : AppTheme.matteBlack)
+          : Colors.transparent,
+      borderRadius: BorderRadius.circular(999),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: 13,
+              fontSize: 12,
               fontWeight: FontWeight.w600,
               color: selected
                   ? Colors.white
-                  : Theme.of(context).colorScheme.onSurface,
+                  : Theme.of(context).colorScheme.onSurfaceVariant,
             ),
           ),
         ),
@@ -439,7 +495,7 @@ class _EmptyDayNotice extends StatelessWidget {
         label,
         textAlign: TextAlign.center,
         style: TextStyle(
-          fontSize: 13,
+          fontSize: 12.5,
           fontStyle: FontStyle.italic,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
         ),
@@ -448,113 +504,197 @@ class _EmptyDayNotice extends StatelessWidget {
   }
 }
 
-class _CourseCard extends StatelessWidget {
-  const _CourseCard({
+/// Thẻ môn học Pastel lấy cảm hứng từ màn hình "Select a course":
+/// Gradient Hồng phấn / Xanh lavender / Đào nhạt (hoặc Xanh bạc hà khi Đang học)
+/// kèm nút pill đen nhám "Chi tiết →".
+class _PastelCourseCard extends StatelessWidget {
+  const _PastelCourseCard({
     required this.item,
+    required this.colorIndex,
     required this.isOngoing,
     required this.onTap,
   });
 
   final ScheduleItem item;
+  final int colorIndex;
   final bool isOngoing;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final gradient = isOngoing
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: isDark
+                ? const [Color(0xFF153224), Color(0xFF11261C)]
+                : const [AppTheme.pastelMintStart, AppTheme.pastelMintEnd],
+          )
+        : AppTheme.pastelCardGradient(colorIndex, isDark: isDark);
 
-    final cardColor = isOngoing
-        ? (isDark
-            ? AppTheme.ongoingGreen.withValues(alpha: 0.16)
-            : AppTheme.ongoingGreenSurface)
-        : theme.cardTheme.color;
-
-    final borderColor = isOngoing
-        ? AppTheme.ongoingGreen.withValues(alpha: 0.55)
-        : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0));
+    final titleColor = isDark ? Colors.white : AppTheme.matteBlack;
+    final subtitleColor =
+        isDark ? Colors.white70 : AppTheme.matteBlack.withValues(alpha: 0.7);
 
     return Material(
-      color: cardColor,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: borderColor),
-      ),
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(24),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+        child: Ink(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: gradient,
+            borderRadius: BorderRadius.circular(24),
+            border: isOngoing
+                ? Border.all(
+                    color: AppTheme.ongoingGreen.withValues(alpha: 0.5),
+                    width: 1.4,
+                  )
+                : null,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (isOngoing)
-                Container(
-                  width: 5,
-                  color: AppTheme.ongoingGreen,
-                ),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Text(
-                              item.courseName,
-                              style: theme.textTheme.titleSmall?.copyWith(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (isOngoing) ...[
+                          Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 9,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: AppTheme.ongoingGreen,
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'Đang học',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
-                          if (isOngoing) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: AppTheme.ongoingGreen
-                                    .withValues(alpha: 0.16),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: const Text(
-                                'Đang học',
-                                style: TextStyle(
-                                  color: AppTheme.ongoingGreen,
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${item.periodRangeLabel} (${item.timeRangeLabel}) · ${item.room}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontWeight: FontWeight.w500,
+                        Text(
+                          item.courseName,
+                          style: TextStyle(
+                            color: titleColor,
+                            fontSize: 17.5,
+                            fontWeight: FontWeight.w800,
+                            height: 1.22,
+                            letterSpacing: -0.3,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        'GV: ${item.lecturer}',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+                        const SizedBox(height: 5),
+                        Text(
+                          'Phòng ${item.room} · GV: ${item.lecturer}',
+                          style: TextStyle(
+                            color: subtitleColor,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(width: 10),
+                  Container(
+                    width: 36,
+                    height: 36,
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.12)
+                          : Colors.white.withValues(alpha: 0.85),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      isOngoing
+                          ? Icons.play_arrow_rounded
+                          : Icons.notifications_none_rounded,
+                      size: 19,
+                      color: isOngoing ? AppTheme.ongoingGreen : titleColor,
+                    ),
+                  ),
+                ],
               ),
-              const Padding(
-                padding: EdgeInsets.only(right: 10),
-                child: Icon(Icons.chevron_right, size: 20, color: Colors.grey),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.black.withValues(alpha: 0.25)
+                          : Colors.white.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.schedule_rounded,
+                          size: 14,
+                          color: titleColor,
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          '${item.periodRangeLabel} · ${item.timeRangeLabel}',
+                          style: TextStyle(
+                            color: titleColor,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? const Color(0xFF6366F1)
+                          : AppTheme.matteBlack,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Chi tiết',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(width: 4),
+                        Icon(
+                          Icons.arrow_forward_rounded,
+                          size: 14,
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

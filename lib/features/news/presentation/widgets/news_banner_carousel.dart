@@ -7,7 +7,7 @@ import '../../../../core/utils/date_formatter.dart';
 import '../../../../data/models/news_article.dart';
 import 'news_image.dart';
 
-/// Banner 3 tin mới nhất tự chuyển bằng PageView + Timer.periodic.
+/// Banner 3 tin mới nhất tự chuyển với phong cách Soft Pastel bo góc lớn.
 class NewsBannerCarousel extends StatefulWidget {
   const NewsBannerCarousel({
     super.key,
@@ -76,11 +76,11 @@ class _NewsBannerCarouselState extends State<NewsBannerCarousel> {
     if (items.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 10),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       child: SizedBox(
-        height: 176,
+        height: 184,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(26),
           child: Stack(
             children: [
               PageView.builder(
@@ -98,40 +98,39 @@ class _NewsBannerCarouselState extends State<NewsBannerCarousel> {
                           imageUrl: article.imageUrl,
                           borderRadius: BorderRadius.zero,
                         ),
-                        // Lớp phủ gradient xanh đặc trưng E-Hutech giúp chữ luôn rõ nét
                         DecoratedBox(
                           decoration: BoxDecoration(
                             gradient: LinearGradient(
                               begin: Alignment.topLeft,
                               end: Alignment.bottomRight,
                               colors: [
-                                AppTheme.hutechBlueDark.withValues(alpha: 0.85),
-                                AppTheme.hutechBlue.withValues(alpha: 0.72),
-                                const Color(0xFF0EA5E9).withValues(alpha: 0.65),
+                                const Color(0xFF1E1B4B).withValues(alpha: 0.78),
+                                const Color(0xFF4F46E5).withValues(alpha: 0.65),
+                                const Color(0xFFEC4899).withValues(alpha: 0.58),
                               ],
                             ),
                           ),
                         ),
                         Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 38),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Container(
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 3,
+                                  horizontal: 10,
+                                  vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
                                   color: Colors.white.withValues(alpha: 0.22),
-                                  borderRadius: BorderRadius.circular(20),
+                                  borderRadius: BorderRadius.circular(999),
                                 ),
                                 child: Text(
                                   '${article.category} · ${AppDateFormatter.formatFullDate(article.publishedAt)}',
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -142,9 +141,9 @@ class _NewsBannerCarouselState extends State<NewsBannerCarousel> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
                                   color: Colors.white,
-                                  fontSize: 16.5,
+                                  fontSize: 17,
                                   fontWeight: FontWeight.w700,
-                                  height: 1.3,
+                                  height: 1.28,
                                 ),
                               ),
                             ],
@@ -156,7 +155,7 @@ class _NewsBannerCarouselState extends State<NewsBannerCarousel> {
                 },
               ),
               Positioned(
-                left: 16,
+                left: 18,
                 bottom: 14,
                 child: Row(
                   children: List.generate(items.length, (index) {
@@ -164,7 +163,7 @@ class _NewsBannerCarouselState extends State<NewsBannerCarousel> {
                     return AnimatedContainer(
                       duration: const Duration(milliseconds: 250),
                       margin: const EdgeInsets.only(right: 6),
-                      width: active ? 18 : 7,
+                      width: active ? 20 : 7,
                       height: 7,
                       decoration: BoxDecoration(
                         color: active
@@ -174,6 +173,36 @@ class _NewsBannerCarouselState extends State<NewsBannerCarousel> {
                       ),
                     );
                   }),
+                ),
+              ),
+              Positioned(
+                right: 14,
+                bottom: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AppTheme.matteBlack.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        'Đọc ngay',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(width: 4),
+                      Icon(Icons.arrow_forward_rounded,
+                          size: 13, color: Colors.white),
+                    ],
+                  ),
                 ),
               ),
             ],

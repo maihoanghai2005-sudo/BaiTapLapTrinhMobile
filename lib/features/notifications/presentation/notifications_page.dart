@@ -38,34 +38,34 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Trung tâm thông báo'),
-        actions: [
-          if (widget.onSimulateBreakingNews != null)
+    return Container(
+      decoration: AppTheme.pageBackground(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('Trung tâm thông báo'),
+          actions: [
+            if (widget.onSimulateBreakingNews != null)
+              IconButton(
+                key: const Key('simulate_news_notif_btn'),
+                tooltip: 'Giả lập có tin tức mới',
+                onPressed: _isPublishingNews ? null : _triggerDemoNews,
+                icon: _isPublishingNews
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.campaign_outlined),
+              ),
             IconButton(
-              key: const Key('simulate_news_notif_btn'),
-              tooltip: 'Giả lập có tin tức mới',
-              onPressed: _isPublishingNews ? null : _triggerDemoNews,
-              icon: _isPublishingNews
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.campaign_outlined),
+              tooltip: 'Đánh dấu tất cả đã đọc',
+              onPressed: widget.notificationService.markAllAsRead,
+              icon: const Icon(Icons.done_all),
             ),
-          IconButton(
-            tooltip: 'Đánh dấu tất cả đã đọc',
-            onPressed: widget.notificationService.markAllAsRead,
-            icon: const Icon(Icons.done_all),
-          ),
-        ],
-      ),
-      body: ListenableBuilder(
+          ],
+        ),
+        body: ListenableBuilder(
         listenable: widget.notificationService,
         builder: (context, _) {
           final all = widget.notificationService.items;
@@ -172,6 +172,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
           );
         },
       ),
+    ),
     );
   }
 }

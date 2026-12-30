@@ -106,7 +106,7 @@ class _LoginPageState extends State<LoginPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Android Emulator dùng http://10.0.2.2:8080.\n'
+                'Android Emulator dùng http://10.0.2.2:8081.\n'
                 'Thiết bị thật dùng IP máy tính trong cùng Wi-Fi.',
                 style: TextStyle(fontSize: 13),
               ),
@@ -115,7 +115,7 @@ class _LoginPageState extends State<LoginPage> {
                 controller: controller,
                 decoration: const InputDecoration(
                   labelText: 'Base URL',
-                  hintText: 'http://10.0.2.2:8080',
+                  hintText: 'http://10.0.2.2:8081',
                 ),
                 keyboardType: TextInputType.url,
               ),
@@ -148,161 +148,254 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('E-Hutech'),
-        actions: [
-          IconButton(
-            tooltip: 'Cấu hình địa chỉ API',
-            icon: const Icon(Icons.settings_ethernet),
-            onPressed: _showServerConfigDialog,
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _formKey,
+    return Container(
+      decoration: AppTheme.pageBackground(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('E-Hutech'),
+          actions: [
+            Padding(
+              padding: const EdgeInsets.only(right: 10),
+              child: IconButton.filledTonal(
+                tooltip: 'Cấu hình địa chỉ API',
+                style: IconButton.styleFrom(
+                  backgroundColor: isDark
+                      ? const Color(0xFF1F2333)
+                      : Colors.white.withValues(alpha: 0.85),
+                ),
+                icon: const Icon(Icons.settings_ethernet, size: 20),
+                onPressed: _showServerConfigDialog,
+              ),
+            ),
+          ],
+        ),
+        body: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: Container(
-                        width: 76,
-                        height: 76,
-                        decoration: BoxDecoration(
-                          color: AppTheme.hutechBlue.withValues(alpha: 0.1),
-                          shape: BoxShape.circle,
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF1B1E2E)
+                            : Colors.white.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(28),
+                        boxShadow: [
+                          if (!isDark)
+                            BoxShadow(
+                              color: const Color(0xFF6366F1)
+                                  .withValues(alpha: 0.09),
+                              blurRadius: 28,
+                              offset: const Offset(0, 12),
+                            ),
+                        ],
+                      ),
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Center(
+                              child: Container(
+                                width: 76,
+                                height: 76,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      AppTheme.pastelBlueStart,
+                                      AppTheme.pastelPinkEnd,
+                                    ],
+                                  ),
+                                ),
+                                child: const Icon(
+                                  Icons.school_rounded,
+                                  size: 40,
+                                  color: AppTheme.matteBlack,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Text(
+                              'Cổng thông tin sinh viên',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Đăng nhập bằng tài khoản sinh viên HUTECH',
+                              textAlign: TextAlign.center,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 24),
+                            TextFormField(
+                              key: const Key('student_id_field'),
+                              controller: _studentIdController,
+                              keyboardType: TextInputType.number,
+                              textInputAction: TextInputAction.next,
+                              decoration: const InputDecoration(
+                                hintText: 'Mã số sinh viên',
+                                prefixIcon: Icon(
+                                  Icons.person_outline_rounded,
+                                  color: AppTheme.hutechBlue,
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'Vui lòng nhập mã số sinh viên';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 12),
+                            TextFormField(
+                              key: const Key('password_field'),
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _submit(),
+                              decoration: InputDecoration(
+                                hintText: 'Mật khẩu',
+                                prefixIcon: const Icon(
+                                  Icons.lock_outline_rounded,
+                                  color: Color(0xFFEC4899),
+                                ),
+                                suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Hiện mật khẩu'
+                                      : 'Ẩn mật khẩu',
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                  ),
+                                  onPressed: () {
+                                    setState(() =>
+                                        _obscurePassword = !_obscurePassword);
+                                  },
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'Vui lòng nhập mật khẩu';
+                                }
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
+                                Checkbox(
+                                  value: _rememberMe,
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(5),
+                                  ),
+                                  onChanged: (value) {
+                                    setState(
+                                        () => _rememberMe = value ?? true);
+                                  },
+                                ),
+                                GestureDetector(
+                                  onTap: () => setState(
+                                      () => _rememberMe = !_rememberMe),
+                                  child: const Text('Ghi nhớ đăng nhập'),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            FilledButton(
+                              key: const Key('login_button'),
+                              onPressed: _isSubmitting ? null : _submit,
+                              child: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2.4,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : const Text('Đăng nhập'),
+                            ),
+                            if (_errorMessage != null) ...[
+                              const SizedBox(height: 14),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEE2E2),
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                child: Text(
+                                  _errorMessage!,
+                                  key: const Key('login_error_text'),
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Color(0xFFDC2626),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
-                        child: const Icon(
-                          Icons.school_rounded,
-                          size: 46,
-                          color: AppTheme.hutechBlueDark,
-                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Cổng thông tin sinh viên',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    TextFormField(
-                      key: const Key('student_id_field'),
-                      controller: _studentIdController,
-                      keyboardType: TextInputType.number,
-                      textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
-                        hintText: 'Mã số sinh viên',
-                        prefixIcon: Icon(Icons.person, color: AppTheme.hutechBlue),
-                      ),
-                      validator: (value) {
-                        if (value == null || value.trim().isEmpty) {
-                          return 'Vui lòng nhập mã số sinh viên';
-                        }
-                        return null;
-                      },
                     ),
                     const SizedBox(height: 14),
-                    TextFormField(
-                      key: const Key('password_field'),
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textInputAction: TextInputAction.done,
-                      onFieldSubmitted: (_) => _submit(),
-                      decoration: InputDecoration(
-                        hintText: 'Mật khẩu',
-                        prefixIcon: const Icon(
-                          Icons.lock,
-                          color: Color(0xFFD97706),
-                        ),
-                        suffixIcon: IconButton(
-                          tooltip: _obscurePassword ? 'Hiện mật khẩu' : 'Ẩn mật khẩu',
-                          icon: Icon(
-                            _obscurePassword
-                                ? Icons.visibility_off_outlined
-                                : Icons.visibility_outlined,
-                          ),
-                          onPressed: () {
-                            setState(() => _obscurePassword = !_obscurePassword);
-                          },
-                        ),
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: AppTheme.pastelCardGradient(1, isDark: isDark),
+                        borderRadius: BorderRadius.circular(20),
                       ),
-                      validator: (value) {
-                        if (value == null || value.isEmpty) {
-                          return 'Vui lòng nhập mật khẩu';
-                        }
-                        return null;
-                      },
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Checkbox(
-                          value: _rememberMe,
-                          onChanged: (value) {
-                            setState(() => _rememberMe = value ?? true);
-                          },
-                        ),
-                        GestureDetector(
-                          onTap: () => setState(() => _rememberMe = !_rememberMe),
-                          child: const Text('Ghi nhớ đăng nhập'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    FilledButton(
-                      key: const Key('login_button'),
-                      onPressed: _isSubmitting ? null : _submit,
-                      child: _isSubmitting
-                          ? const SizedBox(
-                              width: 22,
-                              height: 22,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.4,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text('Đăng nhập'),
-                    ),
-                    if (_errorMessage != null) ...[
-                      const SizedBox(height: 14),
-                      Text(
-                        _errorMessage!,
-                        key: const Key('login_error_text'),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFFDC2626),
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 28),
-                    Card(
                       child: ListTile(
                         dense: true,
-                        leading: const Icon(
-                          Icons.info_outline,
-                          color: AppTheme.hutechBlue,
+                        leading: const CircleAvatar(
+                          radius: 16,
+                          backgroundColor: Colors.white,
+                          child: Icon(
+                            Icons.auto_awesome,
+                            size: 16,
+                            color: AppTheme.matteBlack,
+                          ),
                         ),
-                        title: const Text('Tài khoản thử nghiệm'),
+                        title: const Text(
+                          'Tài khoản thử nghiệm',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                         subtitle: const Text('MSSV: 2280600001 · MK: 123456'),
-                        trailing: TextButton(
+                        trailing: FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(84, 34),
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            textStyle: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                           onPressed: _fillDemoAccount,
                           child: const Text('Điền nhanh'),
                         ),
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -326,7 +419,7 @@ class _LoginPageState extends State<LoginPage> {
                               color: widget.authRepository.isUsingFirebase
                                   ? AppTheme.ongoingGreen
                                   : theme.colorScheme.onSurfaceVariant,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

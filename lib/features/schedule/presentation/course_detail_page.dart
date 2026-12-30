@@ -37,11 +37,14 @@ class CourseDetailPage extends StatelessWidget {
         ),
     };
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Chi tiết môn học'),
-      ),
-      body: ListView(
+    return Container(
+      decoration: AppTheme.pageBackground(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('Chi tiết môn học'),
+        ),
+        body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Card(
@@ -221,6 +224,7 @@ class CourseDetailPage extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 

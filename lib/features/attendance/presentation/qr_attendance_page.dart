@@ -152,29 +152,35 @@ class _QrAttendancePageState extends State<QrAttendancePage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Điểm danh QR'),
-        bottom: TabBar(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      decoration: AppTheme.pageBackground(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('Điểm danh QR'),
+          bottom: TabBar(
+            controller: _tabController,
+            labelColor: isDark ? Colors.white : AppTheme.matteBlack,
+            unselectedLabelColor:
+                isDark ? Colors.white60 : const Color(0xFF6B7280),
+            indicatorColor: isDark ? const Color(0xFF9EA9FF) : AppTheme.matteBlack,
+            tabs: [
+              const Tab(icon: Icon(Icons.qr_code_scanner), text: 'Quét mã QR'),
+              Tab(
+                icon: const Icon(Icons.history),
+                text: 'Lịch sử (${_records.length})',
+              ),
+            ],
+          ),
+        ),
+        body: TabBarView(
           controller: _tabController,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
-          indicatorColor: Colors.white,
-          tabs: [
-            const Tab(icon: Icon(Icons.qr_code_scanner), text: 'Quét mã QR'),
-            Tab(
-              icon: const Icon(Icons.history),
-              text: 'Lịch sử (${_records.length})',
-            ),
+          children: [
+            _buildScannerTab(),
+            _buildHistoryTab(),
           ],
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildScannerTab(),
-          _buildHistoryTab(),
-        ],
       ),
     );
   }

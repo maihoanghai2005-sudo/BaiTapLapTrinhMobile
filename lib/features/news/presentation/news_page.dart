@@ -16,6 +16,7 @@ class NewsPage extends StatefulWidget {
   const NewsPage({
     super.key,
     required this.newsRepository,
+    this.studentName,
     this.notificationService,
     this.onOpenExams,
     this.onOpenQrAttendance,
@@ -26,6 +27,7 @@ class NewsPage extends StatefulWidget {
   });
 
   final NewsRepository newsRepository;
+  final String? studentName;
   final AppNotificationService? notificationService;
   final VoidCallback? onOpenExams;
   final VoidCallback? onOpenQrAttendance;
@@ -123,7 +125,7 @@ class _NewsPageState extends State<NewsPage> {
         );
       }
     } on UnauthorizedException {
-      // ApiClient đã xử lý tập trung chuyển về màn hình đăng nhập.
+      // ApiClient / Firestore xử lý tập trung.
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -162,7 +164,7 @@ class _NewsPageState extends State<NewsPage> {
         _isLoadingMore = false;
       });
     } on UnauthorizedException {
-      // ApiClient đã xử lý tập trung.
+      // ApiClient xử lý tập trung.
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -188,9 +190,17 @@ class _NewsPageState extends State<NewsPage> {
 
     if (!launched && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Không thể mở trình duyệt cho ${article.articleUrl}')),
+        SnackBar(
+          content: Text('Không thể mở trình duyệt cho ${article.articleUrl}'),
+        ),
       );
     }
+  }
+
+  String _shortFirstName() {
+    final raw = widget.studentName?.trim() ?? '';
+    if (raw.isEmpty) return 'bạn';
+    return raw.split(RegExp(r'\s+')).last;
   }
 
   @override
@@ -237,9 +247,27 @@ class _NewsPageState extends State<NewsPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
           SliverToBoxAdapter(
-            child: NewsBannerCarousel(
-              articles: bannerArticles,
-              onTapArticle: _openArticleInBrowser,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Xin chào, ${_shortFirstName()}',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.6,
+                        ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Theo dõi tin tức, lịch thi và tiến độ học tập hôm nay.',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
             ),
           ),
           if (widget.onOpenExams != null ||
@@ -255,12 +283,41 @@ class _NewsPageState extends State<NewsPage> {
                 onOpenNotifications: widget.onOpenNotifications,
               ),
             ),
+          SliverToBoxAdapter(
+            child: NewsBannerCarousel(
+              articles: bannerArticles,
+              onTapArticle: _openArticleInBrowser,
+            ),
+          ),
           if (_isFromCache)
             SliverToBoxAdapter(
               child: _OfflineBanner(cachedAt: _cachedAt, now: now),
             ),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 4, 18, 8),
+              child: Row(
+                children: [
+                  Text(
+                    'Tin tức mới nhất',
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.2,
+                        ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${_articles.length} bài viết',
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant,
+                        ),
+                  ),
+                ],
+              ),
+            ),
+          ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
             sliver: SliverList.separated(
               itemCount: _articles.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
@@ -268,6 +325,7 @@ class _NewsPageState extends State<NewsPage> {
                 final article = _articles[index];
                 return _NewsCard(
                   article: article,
+                  index: index,
                   onTap: () => _openArticleInBrowser(article),
                 );
               },
@@ -368,71 +426,100 @@ class _StudentQuickActions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 10),
-      child: Row(
-        children: [
-          if (onOpenExams != null)
-            Expanded(
-              child: _QuickFeatureButton(
-                key: const Key('quick_exams_btn'),
-                icon: Icons.event_note_outlined,
-                label: 'Lịch thi',
-                color: const Color(0xFFD97706),
-                onTap: onOpenExams!,
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: isDark
+              ? const Color(0xFF1B1E2E)
+              : Colors.white.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            if (!isDark)
+              BoxShadow(
+                color: const Color(0xFF6366F1).withValues(alpha: 0.06),
+                blurRadius: 20,
+                offset: const Offset(0, 8),
               ),
-            ),
-          if (onOpenQrAttendance != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickFeatureButton(
-                key: const Key('quick_qr_btn'),
-                icon: Icons.qr_code_scanner,
-                label: 'Điểm danh',
-                color: AppTheme.ongoingGreen,
-                onTap: onOpenQrAttendance!,
+          ],
+        ),
+        child: Row(
+          children: [
+            if (onOpenExams != null)
+              Expanded(
+                child: _QuickFeatureButton(
+                  key: const Key('quick_exams_btn'),
+                  icon: Icons.event_note_rounded,
+                  label: 'Lịch thi',
+                  bgStart: AppTheme.pastelPeachStart,
+                  bgEnd: AppTheme.pastelPeachEnd,
+                  iconColor: const Color(0xFFC2410C),
+                  onTap: onOpenExams!,
+                ),
               ),
-            ),
-          ],
-          if (onOpenGrades != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: _QuickFeatureButton(
-                key: const Key('quick_grades_btn'),
-                icon: Icons.workspace_premium_outlined,
-                label: 'Xem điểm',
-                color: const Color(0xFF7C3AED),
-                onTap: onOpenGrades!,
+            if (onOpenQrAttendance != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _QuickFeatureButton(
+                  key: const Key('quick_qr_btn'),
+                  icon: Icons.qr_code_scanner_rounded,
+                  label: 'Điểm danh',
+                  bgStart: AppTheme.pastelMintStart,
+                  bgEnd: AppTheme.pastelMintEnd,
+                  iconColor: AppTheme.ongoingGreen,
+                  onTap: onOpenQrAttendance!,
+                ),
               ),
-            ),
+            ],
+            if (onOpenGrades != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: _QuickFeatureButton(
+                  key: const Key('quick_grades_btn'),
+                  icon: Icons.insights_rounded,
+                  label: 'Xem điểm',
+                  bgStart: AppTheme.pastelBlueStart,
+                  bgEnd: AppTheme.pastelBlueEnd,
+                  iconColor: const Color(0xFF4338CA),
+                  onTap: onOpenGrades!,
+                ),
+              ),
+            ],
+            if (onOpenNotifications != null) ...[
+              const SizedBox(width: 8),
+              Expanded(
+                child: notificationService != null
+                    ? ListenableBuilder(
+                        listenable: notificationService!,
+                        builder: (context, _) {
+                          return _QuickFeatureButton(
+                            key: const Key('quick_notifs_btn'),
+                            icon: Icons.notifications_active_rounded,
+                            label: 'Thông báo',
+                            bgStart: AppTheme.pastelPinkStart,
+                            bgEnd: AppTheme.pastelPinkEnd,
+                            iconColor: const Color(0xFFBE185D),
+                            badgeCount: notificationService!.unreadCount,
+                            onTap: onOpenNotifications!,
+                          );
+                        },
+                      )
+                    : _QuickFeatureButton(
+                        key: const Key('quick_notifs_btn'),
+                        icon: Icons.notifications_active_rounded,
+                        label: 'Thông báo',
+                        bgStart: AppTheme.pastelPinkStart,
+                        bgEnd: AppTheme.pastelPinkEnd,
+                        iconColor: const Color(0xFFBE185D),
+                        onTap: onOpenNotifications!,
+                      ),
+              ),
+            ],
           ],
-          if (onOpenNotifications != null) ...[
-            const SizedBox(width: 8),
-            Expanded(
-              child: notificationService != null
-                  ? ListenableBuilder(
-                      listenable: notificationService!,
-                      builder: (context, _) {
-                        return _QuickFeatureButton(
-                          key: const Key('quick_notifs_btn'),
-                          icon: Icons.notifications_active_outlined,
-                          label: 'Thông báo',
-                          color: AppTheme.hutechBlue,
-                          badgeCount: notificationService!.unreadCount,
-                          onTap: onOpenNotifications!,
-                        );
-                      },
-                    )
-                  : _QuickFeatureButton(
-                      key: const Key('quick_notifs_btn'),
-                      icon: Icons.notifications_active_outlined,
-                      label: 'Thông báo',
-                      color: AppTheme.hutechBlue,
-                      onTap: onOpenNotifications!,
-                    ),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
@@ -443,36 +530,62 @@ class _QuickFeatureButton extends StatelessWidget {
     super.key,
     required this.icon,
     required this.label,
-    required this.color,
+    required this.bgStart,
+    required this.bgEnd,
+    required this.iconColor,
     required this.onTap,
     this.badgeCount = 0,
   });
 
   final IconData icon;
   final String label;
-  final Color color;
+  final Color bgStart;
+  final Color bgEnd;
+  final Color iconColor;
   final VoidCallback onTap;
   final int badgeCount;
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.zero,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        child: Ink(
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: isDark
+                  ? [
+                      iconColor.withValues(alpha: 0.24),
+                      iconColor.withValues(alpha: 0.14),
+                    ]
+                  : [bgStart, bgEnd],
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Badge(
                 isLabelVisible: badgeCount > 0,
                 label: Text(badgeCount > 99 ? '99+' : '$badgeCount'),
-                child: CircleAvatar(
-                  radius: 18,
-                  backgroundColor: color.withValues(alpha: 0.14),
-                  child: Icon(icon, size: 20, color: color),
+                backgroundColor: const Color(0xFFEF4444),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.black.withValues(alpha: 0.25)
+                        : Colors.white.withValues(alpha: 0.85),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, size: 19, color: iconColor),
                 ),
               ),
               const SizedBox(height: 6),
@@ -480,9 +593,10 @@ class _QuickFeatureButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : AppTheme.matteBlack,
                 ),
               ),
             ],
@@ -507,9 +621,12 @@ class _OfflineBanner extends StatelessWidget {
 
     return Container(
       key: const Key('offline_cache_banner'),
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-      color: AppTheme.offlineAmberBg,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppTheme.offlineAmberBg,
+        borderRadius: BorderRadius.circular(16),
+      ),
       child: Row(
         children: [
           const Icon(
@@ -537,15 +654,23 @@ class _OfflineBanner extends StatelessWidget {
 class _NewsCard extends StatelessWidget {
   const _NewsCard({
     required this.article,
+    required this.index,
     required this.onTap,
   });
 
   final NewsArticle article;
+  final int index;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final tagBg = switch (index % 3) {
+      0 => AppTheme.pastelPinkStart,
+      1 => AppTheme.pastelBlueStart,
+      _ => AppTheme.pastelPeachStart,
+    };
 
     return Card(
       margin: EdgeInsets.zero,
@@ -559,14 +684,50 @@ class _NewsCard extends StatelessWidget {
             children: [
               NewsImage(
                 imageUrl: article.imageUrl,
-                width: 86,
-                height: 68,
+                width: 88,
+                height: 74,
+                borderRadius: const BorderRadius.all(Radius.circular(14)),
               ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.1)
+                                : tagBg,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Text(
+                            article.category,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : AppTheme.matteBlack,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          AppDateFormatter.formatFullDate(article.publishedAt),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontSize: 11,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
                     Text(
                       article.title,
                       maxLines: 2,
@@ -575,37 +736,6 @@ class _NewsCard extends StatelessWidget {
                         fontWeight: FontWeight.w700,
                         height: 1.3,
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.schedule,
-                          size: 13,
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          AppDateFormatter.formatFullDate(article.publishedAt),
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            article.category,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: AppTheme.hutechBlue,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ],
                 ),

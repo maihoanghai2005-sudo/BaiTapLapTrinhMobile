@@ -99,18 +99,21 @@ class _ExamSchedulePageState extends State<ExamSchedulePage> {
       };
     }).toList();
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Lịch thi'),
-        actions: [
-          IconButton(
-            tooltip: 'Cổng Đào tạo HUTECH',
-            icon: const Icon(Icons.open_in_new),
-            onPressed: () => HutechLinks.openUrl(HutechLinks.academicPortal),
-          ),
-        ],
-      ),
-      body: Column(
+    return Container(
+      decoration: AppTheme.pageBackground(context),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          title: const Text('Lịch thi'),
+          actions: [
+            IconButton(
+              tooltip: 'Cổng Đào tạo HUTECH',
+              icon: const Icon(Icons.open_in_new),
+              onPressed: () => HutechLinks.openUrl(HutechLinks.academicPortal),
+            ),
+          ],
+        ),
+        body: Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
@@ -189,6 +192,7 @@ class _ExamSchedulePageState extends State<ExamSchedulePage> {
           ),
         ],
       ),
+    ),
     );
   }
 }

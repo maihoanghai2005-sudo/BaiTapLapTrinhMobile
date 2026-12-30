@@ -505,12 +505,20 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // 2. Trang chủ hiển thị tin tức, thông báo khởi động (lịch thi & điểm mới) và mở link
-      expect(find.text('Sinh viên HUTECH nhận học bổng'), findsWidgets);
+      // 2. Trang chủ hiển thị lời chào, thông báo khởi động, tiện ích & tin tức
+      expect(find.text('Xin chào, Khôi'), findsOneWidget);
       expect(notificationService.unreadCount, greaterThanOrEqualTo(2));
+
+      // Cuộn xuống danh sách tin tức và chạm mở link bài viết
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, -320));
+      await tester.pump();
+      expect(find.text('Sinh viên HUTECH nhận học bổng'), findsWidgets);
       await tester.tap(find.text('Sinh viên HUTECH nhận học bổng').last);
       await tester.pump();
       expect(openedUrls, [Uri.parse('https://www.hutech.edu.vn/tin-2')]);
+      // Cuộn ngược lên đầu để chạm thanh tiện ích nhanh
+      await tester.drag(find.byType(CustomScrollView).first, const Offset(0, 320));
+      await tester.pump();
 
       // 2b. Mở Lịch thi từ tiện ích nhanh
       await tester.tap(find.byKey(const Key('quick_exams_btn')));
@@ -553,11 +561,14 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 400));
 
-      // 2d. Mở Xem điểm thi
+      // 2d. Mở Xem điểm thi (kiểm tra Biểu đồ học tập + cuộn xuống xem điểm môn)
       await tester.tap(find.byKey(const Key('quick_grades_btn')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.text('Xem điểm thi'), findsOneWidget);
+      expect(find.text('Biểu đồ học tập'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -450));
+      await tester.pump();
       expect(find.text('Kiểm thử phần mềm'), findsOneWidget);
       await tester.pageBack();
       await tester.pump();
@@ -571,7 +582,11 @@ void main() {
 
       expect(find.text('Lập trình trên thiết bị di động'), findsOneWidget);
       expect(find.text('Đang học'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, -300));
+      await tester.pump();
       expect(find.text('Thứ Tư: không có lịch'), findsOneWidget);
+      await tester.drag(find.byType(ListView).last, const Offset(0, 300));
+      await tester.pump();
 
       // Lọc chế độ "Hôm nay" -> chỉ còn môn Thứ Hai, ẩn môn Thứ Ba
       await tester.tap(find.byKey(const Key('mode_today_chip')));
@@ -599,7 +614,7 @@ void main() {
       await tester.tap(find.text('Cá nhân'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Nguyễn Minh Khôi'), findsOneWidget);
+      expect(find.text('Nguyễn Minh Khôi'), findsWidgets);
       expect(find.text('MSSV: 2280600001'), findsOneWidget);
 
       // Kiểm thử 401 ngay trên màn hình Cá nhân (cuộn xuống vì ListView dài hơn khung 600px)
