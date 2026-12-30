@@ -70,6 +70,16 @@ test/
   widget_test.dart                      # Kiểm thử tự động toàn bộ luồng chính
 ```
 
+## Kết nối Firebase Cloud Firestore
+
+Ứng dụng đã tích hợp sẵn `firebase_core` và `cloud_firestore`, hỗ trợ lưu toàn bộ dữ liệu trên web Firebase gồm 7 collections: `students`, `sessions`, `news` (24 tin), `schedules` (3 tuần), `exams`, `attendance` và `grades`.
+
+1. Truy cập https://console.firebase.google.com/ → **Add project** (ví dụ `e-hutech-app`).
+2. Vào **Build → Firestore Database → Create database** → chọn **Start in test mode** → chọn vùng `asia-southeast1 (Singapore)`.
+3. Tại **Project Overview**, bấm biểu tượng **Android** → nhập **Android package name** chính xác là: `com.example.appmobile`.
+4. Tải file `google-services.json` và chép vào đúng đường dẫn: `android/app/google-services.json`.
+5. Chạy `flutter run` hoặc `flutter build apk --release` → đăng nhập `2280600001` / `123456`, ứng dụng sẽ **tự động nạp toàn bộ dữ liệu mẫu lên Cloud Firestore** và hiển thị trực tiếp trên web Firebase Console!
+
 ## Hướng dẫn chạy
 
 ### 1. Khởi động máy chủ API mẫu

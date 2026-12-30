@@ -3,6 +3,7 @@ import 'dart:convert';
 import '../../core/database/news_cache_database.dart';
 import '../../core/network/api_client.dart';
 import '../../core/storage/secure_token_storage.dart';
+import '../datasources/firestore_data_source.dart';
 import '../models/student.dart';
 
 class AuthRepository {
@@ -10,38 +11,54 @@ class AuthRepository {
     required this._apiClient,
     required this._tokenStorage,
     required this._newsCacheDatabase,
+    this.firestoreDataSource,
   });
 
   final ApiClient _apiClient;
   final TokenStorage _tokenStorage;
   final NewsCacheStore _newsCacheDatabase;
+  final FirestoreDataSource? firestoreDataSource;
 
-  /// Gọi API đăng nhập, lưu token an toàn bằng flutter_secure_storage.
+  bool get isUsingFirebase => firestoreDataSource != null;
+
+  /// Đăng nhập: ưu tiên Firebase Cloud Firestore nếu đã cấu hình, ngược lại gọi REST API.
   Future<Student> login({
     required String studentId,
     required String password,
     required bool rememberMe,
   }) async {
-    final response = await _apiClient.post(
-      '/api/auth/login',
-      body: {
-        'studentId': studentId.trim(),
-        'password': password,
-      },
-      requiresAuth: false,
-    );
+    String token;
+    Student student;
 
-    final token = (response['token'] ?? '').toString();
-    if (token.isEmpty) {
-      throw const ApiException('Máy chủ không trả về token hợp lệ.');
+    if (firestoreDataSource != null) {
+      final result = await firestoreDataSource!.login(
+        studentId: studentId,
+        password: password,
+      );
+      token = result.token;
+      student = result.student;
+    } else {
+      final response = await _apiClient.post(
+        '/api/auth/login',
+        body: {
+          'studentId': studentId.trim(),
+          'password': password,
+        },
+        requiresAuth: false,
+      );
+
+      token = (response['token'] ?? '').toString();
+      if (token.isEmpty) {
+        throw const ApiException('Máy chủ không trả về token hợp lệ.');
+      }
+
+      final studentJson = response['student'];
+      if (studentJson is! Map<String, dynamic>) {
+        throw const ApiException('Dữ liệu sinh viên trả về không hợp lệ.');
+      }
+      student = Student.fromJson(studentJson);
     }
 
-    final studentJson = response['student'];
-    if (studentJson is! Map<String, dynamic>) {
-      throw const ApiException('Dữ liệu sinh viên trả về không hợp lệ.');
-    }
-
-    final student = Student.fromJson(studentJson);
     await _tokenStorage.saveRememberMe(rememberMe);
     await _tokenStorage.saveToken(token);
     await _tokenStorage.saveStudentProfileJson(jsonEncode(student.toJson()));
@@ -67,6 +84,12 @@ class AuthRepository {
     }
 
     try {
+      if (firestoreDataSource != null) {
+        final student = await firestoreDataSource!.fetchProfile();
+        await _tokenStorage.saveStudentProfileJson(jsonEncode(student.toJson()));
+        return student;
+      }
+
       final response = await _apiClient.get('/api/student/profile');
       final studentJson = response['student'];
       if (studentJson is Map<String, dynamic>) {
@@ -75,10 +98,8 @@ class AuthRepository {
         return student;
       }
     } on UnauthorizedException {
-      // ApiClient đã tự xóa token và kích hoạt callback 401.
       return null;
     } on NetworkException {
-      // Cho phép vào ứng dụng khi ngoại tuyến nếu đã có hồ sơ sinh viên lưu sẵn.
       return _readCachedStudent();
     } on ApiException {
       return _readCachedStudent();
@@ -101,21 +122,39 @@ class AuthRepository {
     return null;
   }
 
-  /// Đăng xuất: hủy token trên server (nếu có mạng), xóa token & toàn bộ cache SQLite.
+  /// Đăng xuất: thu hồi phiên trên Firebase/API, xóa sạch token & SQLite cache.
   Future<void> logout() async {
     try {
-      await _apiClient.post('/api/auth/logout');
+      if (firestoreDataSource != null) {
+        await firestoreDataSource!.logout();
+      } else {
+        await _apiClient.post('/api/auth/logout');
+      }
     } catch (_) {
-      // Vẫn xóa sạch dữ liệu cục bộ kể cả khi không có mạng hoặc token đã hết hạn.
+      // Vẫn xóa sạch dữ liệu cục bộ kể cả khi ngoại tuyến.
     } finally {
       await _tokenStorage.clearSession();
       await _newsCacheDatabase.clearAll();
     }
   }
 
-  /// Hỗ trợ kiểm thử tình huống hết hạn token (401) khi trình bày bài tập.
-  Future<void> expireCurrentTokenOnServer() async {
+  /// Kiểm thử tình huống hết hạn token (401) cho cả Firebase lẫn REST API.
+  Future<void> expireCurrentTokenAndVerify() async {
+    if (firestoreDataSource != null) {
+      await firestoreDataSource!.expireCurrentToken();
+      await firestoreDataSource!.fetchProfile();
+      return;
+    }
     await _apiClient.post('/api/auth/expire-token');
+    await _apiClient.get('/api/student/profile');
+  }
+
+  /// Nạp lại toàn bộ dữ liệu mẫu lên Firebase Cloud Firestore.
+  Future<void> seedFirebaseSampleData() async {
+    if (firestoreDataSource == null) {
+      throw const ApiException('Ứng dụng chưa được kết nối Firebase.');
+    }
+    await firestoreDataSource!.ensureSeeded(force: true);
   }
 
   Future<void> updateServerBaseUrl(String baseUrl) async {

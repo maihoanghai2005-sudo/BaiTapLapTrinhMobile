@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/hutech_links.dart';
+import '../../../core/firebase/firebase_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/theme/theme_controller.dart';
@@ -30,6 +31,7 @@ class ProfilePage extends StatefulWidget {
 class _ProfilePageState extends State<ProfilePage> {
   bool _isLoggingOut = false;
   bool _isTesting401 = false;
+  bool _isSeedingFirebase = false;
 
   Future<void> _confirmAndLogout() async {
     final confirmed = await showDialog<bool>(
@@ -69,11 +71,9 @@ class _ProfilePageState extends State<ProfilePage> {
   Future<void> _simulateExpiredSession() async {
     setState(() => _isTesting401 = true);
     try {
-      await widget.authRepository.expireCurrentTokenOnServer();
-      // Gọi tiếp một API có xác thực để kích hoạt phản hồi HTTP 401 thực tế từ ApiClient
-      await widget.apiClient.get('/api/student/profile');
+      await widget.authRepository.expireCurrentTokenAndVerify();
     } on UnauthorizedException {
-      // ApiClient tự động xóa token và chuyển về màn hình đăng nhập.
+      // ApiClient / FirestoreDataSource tự động xóa token và chuyển về màn hình đăng nhập.
     } on ApiException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -82,6 +82,31 @@ class _ProfilePageState extends State<ProfilePage> {
     } finally {
       if (mounted) {
         setState(() => _isTesting401 = false);
+      }
+    }
+  }
+
+  Future<void> _seedFirebaseData() async {
+    setState(() => _isSeedingFirebase = true);
+    try {
+      await widget.authRepository.seedFirebaseSampleData();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: AppTheme.ongoingGreen,
+          content: Text(
+            'Đã đồng bộ đủ dữ liệu mẫu (24 tin, lịch 3 tuần, lịch thi, điểm) lên Firebase Cloud Firestore!',
+          ),
+        ),
+      );
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.message)),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSeedingFirebase = false);
       }
     }
   }
@@ -302,6 +327,55 @@ class _ProfilePageState extends State<ProfilePage> {
               ),
             );
           },
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: Icon(
+                  widget.authRepository.isUsingFirebase
+                      ? Icons.cloud_done_outlined
+                      : Icons.dns_outlined,
+                  color: widget.authRepository.isUsingFirebase
+                      ? AppTheme.ongoingGreen
+                      : AppTheme.hutechBlue,
+                ),
+                title: Text(
+                  widget.authRepository.isUsingFirebase
+                      ? 'Firebase Cloud Firestore'
+                      : 'Máy chủ API cục bộ',
+                  style: const TextStyle(fontWeight: FontWeight.w600),
+                ),
+                subtitle: Text(
+                  widget.authRepository.isUsingFirebase
+                      ? 'Project: ${FirebaseService.projectId ?? 'đã kết nối'} · Dữ liệu lưu trực tiếp trên web Firebase'
+                      : 'Chưa có android/app/google-services.json · Đang dùng ${widget.authRepository.currentBaseUrl}',
+                ),
+              ),
+              if (widget.authRepository.isUsingFirebase) ...[
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(
+                    Icons.cloud_upload_outlined,
+                    color: AppTheme.hutechBlue,
+                  ),
+                  title: const Text('Đồng bộ dữ liệu mẫu lên Firebase'),
+                  subtitle: const Text(
+                    'Nạp 24 tin tức, lịch học 3 tuần, lịch thi & điểm thi vào Firestore',
+                  ),
+                  trailing: _isSeedingFirebase
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.chevron_right),
+                  onTap: _isSeedingFirebase ? null : _seedFirebaseData,
+                ),
+              ],
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         Card(

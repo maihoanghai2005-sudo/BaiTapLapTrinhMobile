@@ -1,13 +1,22 @@
 import '../../core/network/api_client.dart';
 import '../../core/utils/date_formatter.dart';
+import '../datasources/firestore_data_source.dart';
 import '../models/schedule_item.dart';
 
 class ScheduleRepository {
-  ScheduleRepository({required this._apiClient});
+  ScheduleRepository({
+    required this._apiClient,
+    this.firestoreDataSource,
+  });
 
   final ApiClient _apiClient;
+  final FirestoreDataSource? firestoreDataSource;
 
   Future<List<ScheduleItem>> fetchWeekSchedule(DateTime weekStart) async {
+    if (firestoreDataSource != null) {
+      return firestoreDataSource!.fetchWeekSchedule(weekStart);
+    }
+
     final monday = AppDateFormatter.startOfWeek(weekStart);
     final response = await _apiClient.get(
       '/api/schedule',

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "778822990707",
+    "project_id": "e-hutech-app",
+    "storage_bucket": "e-hutech-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:778822990707:android:788eda18a4a99e55e02306",
+        "android_client_info": {
+          "package_name": "com.example.appmobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAVxh-N7dwuC531JGc4LTzI4geZBm45LgY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

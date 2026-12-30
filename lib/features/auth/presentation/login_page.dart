@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/firebase/firebase_service.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/models/student.dart';
@@ -300,6 +301,36 @@ class _LoginPageState extends State<LoginPage> {
                           child: const Text('Điền nhanh'),
                         ),
                       ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          widget.authRepository.isUsingFirebase
+                              ? Icons.cloud_done_outlined
+                              : Icons.dns_outlined,
+                          size: 15,
+                          color: widget.authRepository.isUsingFirebase
+                              ? AppTheme.ongoingGreen
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            widget.authRepository.isUsingFirebase
+                                ? 'Firebase Cloud Firestore (${FirebaseService.projectId ?? 'đã kết nối'})'
+                                : 'Chế độ API cục bộ (chưa gắn google-services.json)',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: widget.authRepository.isUsingFirebase
+                                  ? AppTheme.ongoingGreen
+                                  : theme.colorScheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),

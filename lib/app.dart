@@ -2,11 +2,13 @@ import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'core/database/news_cache_database.dart';
+import 'core/firebase/firebase_service.dart';
 import 'core/network/api_client.dart';
 import 'core/notifications/app_notification_service.dart';
 import 'core/storage/secure_token_storage.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/theme_controller.dart';
+import 'data/datasources/firestore_data_source.dart';
 import 'data/models/student.dart';
 import 'data/repositories/attendance_repository.dart';
 import 'data/repositories/auth_repository.dart';
@@ -51,6 +53,7 @@ class _EHutechAppState extends State<EHutechApp> {
   late final TokenStorage _tokenStorage;
   late final NewsCacheStore _newsCacheDatabase;
   late final ApiClient _apiClient;
+  late final FirestoreDataSource? _firestoreDataSource;
   late final AuthRepository _authRepository;
   late final NewsRepository _newsRepository;
   late final ScheduleRepository _scheduleRepository;
@@ -74,19 +77,42 @@ class _EHutechAppState extends State<EHutechApp> {
       httpClient: widget.httpClient,
       baseUrl: widget.baseUrl,
     );
+    final firestore = FirebaseService.firestore;
+    _firestoreDataSource = firestore != null
+        ? FirestoreDataSource(
+            firestore: firestore,
+            tokenStorage: _tokenStorage,
+            onUnauthorized: _handleUnauthorized,
+          )
+        : null;
+
     _authRepository = AuthRepository(
       apiClient: _apiClient,
       tokenStorage: _tokenStorage,
       newsCacheDatabase: _newsCacheDatabase,
+      firestoreDataSource: _firestoreDataSource,
     );
     _newsRepository = NewsRepository(
       apiClient: _apiClient,
       cacheDatabase: _newsCacheDatabase,
+      firestoreDataSource: _firestoreDataSource,
     );
-    _scheduleRepository = ScheduleRepository(apiClient: _apiClient);
-    _examRepository = ExamRepository(apiClient: _apiClient);
-    _attendanceRepository = AttendanceRepository(apiClient: _apiClient);
-    _gradeRepository = GradeRepository(apiClient: _apiClient);
+    _scheduleRepository = ScheduleRepository(
+      apiClient: _apiClient,
+      firestoreDataSource: _firestoreDataSource,
+    );
+    _examRepository = ExamRepository(
+      apiClient: _apiClient,
+      firestoreDataSource: _firestoreDataSource,
+    );
+    _attendanceRepository = AttendanceRepository(
+      apiClient: _apiClient,
+      firestoreDataSource: _firestoreDataSource,
+    );
+    _gradeRepository = GradeRepository(
+      apiClient: _apiClient,
+      firestoreDataSource: _firestoreDataSource,
+    );
     _notificationService =
         widget.notificationService ?? AppNotificationService();
 
@@ -138,6 +164,7 @@ class _EHutechAppState extends State<EHutechApp> {
   @override
   void dispose() {
     _apiClient.setUnauthorizedHandler(null);
+    _firestoreDataSource?.onUnauthorized = null;
     if (widget.httpClient == null) {
       _apiClient.dispose();
     }
